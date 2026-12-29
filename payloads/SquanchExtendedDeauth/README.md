@@ -1,4 +1,4 @@
-# The Squanch
+# Squanch Extended Deauth
 
 Sustained reauth/deauth **availability test** for the WiFi Pineapple Pager.
 
@@ -8,7 +8,7 @@ Built on the firmware's real `PINEAPPLE_DEAUTH_CLIENT_ALL` / `PINEAPPLE_DEAUTH_C
 
 ## Run it
 1. **Recon** → pick the target AP (the one whose clients you want to test).
-2. Launch **The Squanch** from the AP detail screen.
+2. Launch **Squanch Extended Deauth** from the AP detail screen.
 3. Pick a mode (Combined / Deauth-all / CSA) and a duration (1–60 min).
 4. Confirm. Press any button to stop early.
 

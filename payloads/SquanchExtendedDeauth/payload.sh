@@ -1,5 +1,5 @@
 #!/bin/bash
-# Title: The Squanch
+# Title: Squanch Extended Deauth
 # Author: DaGromflomite
 # Description: Sustained reauth/deauth availability test against the Recon-selected AP. Locks the AP channel and loops deauth-all / channel-switch (CSA) / combined on every client until the chosen window ends or you press a button, then restores Recon. Built on the firmware's PINEAPPLE_DEAUTH primitives (the method from hidden_network_reauth), so it actually fires on this build. For resilience / PMF (802.11w) testing of networks you own or are authorized to test.
 # Version: 1.0
@@ -61,7 +61,7 @@ case "$dsel" in
     *)      D=300  ;;
 esac
 
-conf=$(CONFIRMATION_DIALOG "THE SQUANCH
+conf=$(CONFIRMATION_DIALOG "SQUANCH EXTENDED DEAUTH
 $ssid ($bssid) ch $channel
 mode: $mode
 for ${dsel}.
