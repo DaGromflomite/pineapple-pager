@@ -74,3 +74,7 @@ on sinXne0's mirrorcast.
 
 ## Authorized testing only
 Run only on networks and devices you own or have written permission to test.
+
+## Credits
+Written by DaGromflomite. Based on MIRRORCAST by sinXne0, whose engine this
+payload builds on.

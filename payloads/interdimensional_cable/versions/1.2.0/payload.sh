@@ -1,7 +1,8 @@
 #!/bin/bash
 # Title: Interdimensional Cable/Audio - one-shot cast blast to every device
 # Description: Impersonates AirPlay, DIAL, Chromecast and IPP printers on mDNS/SSDP, logs discovery probes, captures print jobs, and can push media to nearby cast devices.
-# Author: sinXne0
+# Author: DaGromflomite
+# Credit: Based on MIRRORCAST by sinXne0
 # Version: 1.2.0
 # Category: user/interception
 # Firmware: 2.0.0-stable or newer
