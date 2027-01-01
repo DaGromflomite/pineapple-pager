@@ -2,7 +2,7 @@
 
 **Author:** DaGromflomite
 **Category:** `recon/access_point` (targeted — launches from a selected AP in Recon)
-**Version:** 1.0
+**Version:** 1.1
 
 ## What it's for
 
@@ -24,11 +24,11 @@ It never blind-sprays: you always see the count (or "unavailable" / "0") and dec
    Recon selection (`_RECON_SELECTED_AP_*`).
 2. **Silent count.** Locks the AP's channel (`PINEAPPLE_EXAMINE_BSSID`), samples its beacon,
    and parses the **BSS Load Station Count**. Reports e.g. *"reports 4 associated client(s)."*
-3. **You decide:**
-   - count > 0 → pick an action.
-   - count = 0 → *"Deauth anyway? (rarely worth it at 0 clients)"*.
-   - no BSS Load advertised → *"Deauth-probe anyway to surface any clients?"*.
-   - WPA3/PMF detected → warns plain deauth is ignored, steer to CSA.
+3. **You decide — the count is on the decision screen itself** (v1.1), never hidden behind it.
+   The action picker is titled *"Found N device(s) on &lt;SSID&gt;. Deauth now?"* and the confirm
+   screen repeats the count. At 0 or unknown the title says so
+   (e.g. *"&lt;SSID&gt;: 0 devices associated. Deauth now?"*) — pick an action to proceed, or
+   cancel to bail. WPA3/PMF detected → warns plain deauth is ignored, steer to CSA.
 4. **Action:** `Deauth all clients` / `Channel-Switch (CSA)` / `Combined (deauth + CSA)`.
 5. **Capture + surface.** Holds the channel, runs a full-frame `tcpdump` capture while firing
    3 bursts, then lists the **client MACs that surfaced** and converts any handshake to
@@ -49,5 +49,12 @@ It never blind-sprays: you always see the count (or "unavailable" / "0") and dec
 
 `wlan1mon` (start Wi-Fi Recon first), `tcpdump`, `python3`, and `hcxpcapngtool` (hcxtools) for
 the 22000 conversion. All present on current Pager firmware.
+
+## Validated
+
+Field-tested on-device: captured **3 crackable handshakes** off a real multi-client AP. A lone,
+far client (−86 dBm) correctly returned 0 surfaced / nothing crackable with no false positives.
+Best results on a **strong-signal AP with multiple active clients** — a weak or lone client may
+not reconnect after the deauth.
 
 Authorized engagements only.
