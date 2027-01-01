@@ -7,7 +7,7 @@
 #   (or "unavailable" / "0"), then - only on your choice - deauths (or CSA, or both) to wake
 #   and surface those clients and capture handshakes. It never blind-sprays: if the count is
 #   0 or the AP doesn't advertise one, it asks "deauth anyway?" and leaves the call to you.
-# Version: 1.0
+# Version: 1.1
 #
 # Modeled on DaGromflomite/hidden_network_reauth (same recon/access_point context):
 #  - target from _RECON_SELECTED_AP_* ; channel locked with PINEAPPLE_EXAMINE_BSSID
@@ -105,11 +105,9 @@ rm -f "$beac" 2>/dev/null
 # ---- report the count (the silent "is anyone home?" answer) ----
 if [[ "$stacount" =~ ^[0-9]+$ ]]; then
     LOG "AP reports $stacount associated client(s) (from BSS Load)"
-    countmsg="$ssid reports $stacount associated client(s)."
     known=1; n=$stacount
 else
     LOG "AP does not advertise a client count (no BSS Load element)"
-    countmsg="$ssid does not advertise a client count. (Recon has observed $seen_clients.)"
     known=0; n=-1
 fi
 
@@ -118,26 +116,22 @@ pmf_note=""
 printf '%s' "$enc" | grep -qi "wpa3\|sae" && pmf_note="
 NOTE: looks like WPA3/PMF - plain deauth is usually ignored; use CSA."
 
-# ---- decide whether to proceed (never blind: inform, then ask) ----
-proceed=0
+# ---- build the count header shown ON the decision screen (so it is never hidden behind a modal) ----
 if (( known )) && (( n > 0 )); then
-    proceed=1
-elif (( known )) && (( n == 0 )); then
-    conf=$(CONFIRMATION_DIALOG "$countmsg
-Deauth anyway? (rarely worth it at 0 clients)$pmf_note") || exit 0
-    [[ "$conf" == "$YES" ]] && proceed=1 || { PROMPT "No clients reported - nothing to do."; exit 0; }
+    hdr="Found $n device(s) on $ssid."
+elif (( known )); then
+    hdr="$ssid: 0 devices associated."
 else
-    conf=$(CONFIRMATION_DIALOG "$countmsg
-Deauth-probe anyway to surface any clients?$pmf_note") || exit 0
-    [[ "$conf" == "$YES" ]] && proceed=1 || exit 0
+    hdr="$ssid: count unavailable (recon saw $seen_clients)."
 fi
-(( proceed )) || exit 0
 
-# ---- choose the action ----
+# ---- one decision screen: states the count, asks to deauth, lists the choices ----
+# (picking a mode = proceed; cancelling = do nothing. At 0 / unknown the title still says so.)
 csa="Channel-Switch (CSA)"; all="Deauth all clients"; both="Combined (deauth + CSA)"
-mode=$(LIST_PICKER "Action for $ssid:" "$both" "$all" "$csa" "$both") || exit 0
-conf=$(CONFIRMATION_DIALOG "$mode on
-$ssid ($bssid) ch $channel ?$pmf_note") || exit 0
+mode=$(LIST_PICKER "$hdr Deauth now?" "$both" "$all" "$csa" "$both") || exit 0
+conf=$(CONFIRMATION_DIALOG "$mode
+$hdr
+$ssid ($bssid) ch $channel$pmf_note") || exit 0
 [[ "$conf" == "$YES" ]] || exit 0
 
 # ---- full-frame capture during the burst (re-lock the channel over the window) ----
