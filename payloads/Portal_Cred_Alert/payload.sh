@@ -1,42 +1,27 @@
 #!/bin/bash
 # Title: Evil Portal Creds Alert
-# Description: Alerts on the Pager the instant someone submits to the evil portal - buzz, red LED, ringtone, and a pop-up showing the captured credentials on screen. The portal also saves every submission to /root/logs/credentials.json. Leave this running next to a live portal; close it to stop.
+# Description: Full-screen alert with the captured credentials the instant someone submits to the evil portal - buzz, red LED and a ringtone. Fires once per capture. Triggered by the evil_portal_credentials event.
 # Author: DaGromflomite
-# Version: 2.0
-# Category: interception
+# Version: 3.1
 
-SINK="/root/logs/credentials.json"
+# This handler lives under handshake_captured so it shows in the Alerts dashboard
+# and can be toggled there - but it must ONLY act on evil-portal captures, which
+# our own service (evilportal-alertd) fires with $_ALERT=evil_portal_credentials.
+# When pineapd runs it on a real handshake ($_ALERT=handshake_captured) it exits
+# quietly and does nothing.
+[ "$_ALERT" = "evil_portal_credentials" ] || exit 0
+
 TONE="Alert:d=16,o=6,b=280:c,e,g,c7,g,c7"
-POLL=2
 
-# last submission block (entries are blank-line separated) and a field out of it
-last_block(){ awk 'BEGIN{RS="";ORS=""}{blk=$0}END{print blk}' "$SINK" 2>/dev/null; }
-field(){ printf '%s\n' "$1" | grep -a -m1 "^$2:" | cut -d' ' -f2-; }
+MSG="CREDENTIALS CAPTURED"
+[ -n "$_ALERT_PORTAL_NAME" ]  && MSG="$MSG\nname: $_ALERT_PORTAL_NAME"
+MSG="$MSG\nemail: ${_ALERT_PORTAL_EMAIL:-?}\npass: ${_ALERT_PORTAL_PASSWORD:-?}"
+[ -n "$_ALERT_PORTAL_PHONE" ] && MSG="$MSG\nphone: $_ALERT_PORTAL_PHONE"
+[ -n "$_ALERT_PORTAL_SSID" ]  && MSG="$MSG\nssid: $_ALERT_PORTAL_SSID"
+[ -n "$_ALERT_PORTAL_IP" ]    && MSG="$MSG\nfrom: $_ALERT_PORTAL_IP"
 
-[ -f "$SINK" ] || { mkdir -p /root/logs 2>/dev/null; : > "$SINK"; }
-BASE=$(wc -c < "$SINK" 2>/dev/null || echo 0); [ -z "$BASE" ] && BASE=0
-
+VIBRATE "$TONE" 2>/dev/null
+LED RED 2>/dev/null
+RINGTONE "$TONE" 2>/dev/null
+ALERT "$MSG"
 LED GREEN 2>/dev/null
-LOG "Watching for evil-portal captures."
-LOG "A submission pops an alert here."
-LOG "Close this payload to stop."
-
-while true; do
-    NOW=$(wc -c < "$SINK" 2>/dev/null || echo 0); [ -z "$NOW" ] && NOW=0
-    if [ "$NOW" -gt "$BASE" ]; then
-        BASE=$NOW
-        BLK=$(last_block)
-        EMAIL=$(field "$BLK" email); PASS=$(field "$BLK" password)
-        NAME=$(field "$BLK" name); PHONE=$(field "$BLK" phone); IP=$(field "$BLK" ip)
-        MSG="CREDENTIALS CAPTURED"
-        [ -n "$NAME" ]  && MSG="$MSG\nname: $NAME"
-        MSG="$MSG\nemail: ${EMAIL:-?}\npass: ${PASS:-?}"
-        [ -n "$PHONE" ] && MSG="$MSG\nphone: $PHONE"
-        [ -n "$IP" ]    && MSG="$MSG\nfrom: $IP"
-        VIBRATE 2>/dev/null; LED RED 2>/dev/null; RINGTONE "$TONE" 2>/dev/null
-        LOG "*** CREDENTIALS CAPTURED ***"
-        ALERT "$MSG"
-        LED GREEN 2>/dev/null
-    fi
-    sleep "$POLL"
-done

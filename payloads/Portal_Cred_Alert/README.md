@@ -1,46 +1,55 @@
-# Evil Portal Creds Alert
+# Evil Portal Creds Alert (v3.1)
 
-Get told, on the Pager itself, the moment someone submits to your evil portal. No need to
-sit watching a log file or a laptop.
+On-device alert the instant someone submits to your evil portal: the Pager **buzzes**, the
+**LED goes red**, a **ringtone** plays, and a full-screen box pops showing the captured fields
+(name, email, password, phone, SSID, source IP). Everything stays on the Pager — no network,
+no external push.
 
-## What it does
+## Why three files (not a single payload)
 
-Runs next to a live evil portal and watches the loot file the portal writes,
-`/root/logs/credentials.json`. The instant a new submission lands it:
+This firmware has **no built-in event** for an evil-portal web-form submission, and the portal's
+PHP runs as user `nobody`, which **cannot** reach the UI alert socket (`/tmp/api.sock` is
+root-only). So the alert must be fired from a **root context**. This payload is therefore three
+parts:
 
-- buzzes (`VIBRATE`),
-- turns the LED red,
-- plays a short ringtone,
-- pops an on-screen `ALERT` showing the captured fields - name, email, password, phone, and the
-  client IP it came from (whichever the portal page collected).
+| File | Installs to | Role |
+|---|---|---|
+| `payload.sh` | `/root/payloads/alerts/handshake_captured/evil_portal_creds/payload.sh` | the alert handler (guarded: only acts on the `evil_portal_credentials` event) |
+| `service/evilportal-alertd.sh` | `/root/evilportal-alertd.sh` | root dispatcher: polls the portal loot file, parses each new submission, fires the handler |
+| `service/evilportal-alertd.init` | `/etc/init.d/evilportal-alertd` | procd service that runs the dispatcher at boot (respawn) |
 
-Then it goes back to watching (LED green) for the next one. Leave it running; close the payload
-to stop.
+The handler lives under `handshake_captured` so it appears in the Alerts dashboard and can be
+toggled there, but it is guarded (`[ "$_ALERT" = evil_portal_credentials ] || exit 0`) so it
+stays silent on real handshakes and only fires when our own dispatcher calls it.
 
-## Use it with the Evil Portal Wizard
+## Install
 
-1. Stand up a portal with the **Evil Portal Wizard**.
-2. Launch **Evil Portal Creds Alert** and leave it open.
-3. When a client fills in the portal page, the Pager buzzes and shows you what they typed.
+```sh
+# handler
+mkdir -p /root/payloads/alerts/handshake_captured/evil_portal_creds
+cp payload.sh /root/payloads/alerts/handshake_captured/evil_portal_creds/payload.sh
 
-The submissions are always saved to `/root/logs/credentials.json` too (one labelled block per
-submit, blank-line separated), so you still have them after you close the alert.
+# dispatcher + service
+cp service/evilportal-alertd.sh  /root/evilportal-alertd.sh
+cp service/evilportal-alertd.init /etc/init.d/evilportal-alertd
+
+chmod +x /root/evilportal-alertd.sh /etc/init.d/evilportal-alertd \
+         /root/payloads/alerts/handshake_captured/evil_portal_creds/payload.sh
+
+/etc/init.d/evilportal-alertd enable
+/etc/init.d/evilportal-alertd start
+```
+
+## Upgrade survival
+
+The handler and dispatcher live on `/mmc` (they survive a firmware upgrade). The init service
+lives on the root overlay, which a firmware flash **wipes** — re-copy `evilportal-alertd.init`
+to `/etc/init.d/` and `enable`/`start` it after any upgrade. This is automated in
+`/root/restore-path-fixups.sh`.
 
 ## Notes
 
-- Everything stays on the Pager - no network, no external push, no phone notification.
-- It keys off the loot file growing, so it catches any submission the portal logs, whatever the
-  portal page is.
-- The ringtone is a built-in RTTTL tune; the LED and buzz work on the Pager hardware.
-
-## Why a separate payload
-
-This firmware has no built-in event for a web-portal submission (the evil portal's own `notify`
-hook is dead because `/usr/bin/notify` is missing, and the native `pineapple_auth_captured` alert
-is for enterprise EAP auth only, not the web form). Watching the loot file is the reliable way to
-get a live on-device alert.
-
-## Credits
-
-Made by DaGromflomite. Claude (AI) helped write the code. Works alongside the Hak5 evil_portal
-payloads and the Evil Portal Wizard.
+- Portal loot file watched: `/root/logs/credentials.json`. The dispatcher handles both the
+  labeled multi-line block format and JSONL.
+- Fires once per submission. Stays entirely on-device.
+- Made by DaGromflomite; Claude (AI) helped write the code.
